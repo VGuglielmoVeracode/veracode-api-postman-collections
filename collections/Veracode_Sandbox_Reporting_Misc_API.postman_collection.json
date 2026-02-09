@@ -1,0 +1,411 @@
+{
+	"info": {
+		"_postman_id": "veracode-sandbox-reporting-misc-api",
+		"name": "Veracode - Sandbox, Reporting, eLearning, DAST Essentials & Healthcheck APIs",
+		"description": "Veracode miscellaneous REST APIs including:\n- Development Sandbox API v1\n- Reporting API v1\n- eLearning API v1\n- DAST Essentials API v1\n- Healthcheck API v1",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"const apiId = pm.environment.get('api_id');",
+					"const apiKey = pm.environment.get('api_key');",
+					"if (!apiId || !apiKey) { throw new Error('Missing api_id or api_key in environment.'); }",
+					"const url = require('url');",
+					"const parsedUrl = url.parse(pm.request.url.toString());",
+					"const hostHeader = parsedUrl.hostname;",
+					"const urlPath = parsedUrl.path;",
+					"const method = pm.request.method.toUpperCase();",
+					"const timestamp = Date.now().toString();",
+					"const nonce = Array.from({length: 16}, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');",
+					"function hexToBytes(hex) { const bytes = []; for (let i = 0; i < hex.length; i += 2) { bytes.push(parseInt(hex.substr(i, 2), 16)); } return bytes; }",
+					"const apiKeyBytes = new Uint8Array(hexToBytes(apiKey));",
+					"const nonceBytes = new Uint8Array(hexToBytes(nonce));",
+					"const hashedNonce = CryptoJS.HmacSHA256(CryptoJS.lib.WordArray.create(nonceBytes), CryptoJS.lib.WordArray.create(apiKeyBytes));",
+					"const hashedTimestamp = CryptoJS.HmacSHA256(timestamp, hashedNonce);",
+					"const hashedVersion = CryptoJS.HmacSHA256('vcode_request_version_1', hashedTimestamp);",
+					"const signingData = `id=${apiId}&host=${hostHeader}&url=${urlPath}&method=${method}`;",
+					"const signature = CryptoJS.HmacSHA256(signingData, hashedVersion).toString(CryptoJS.enc.Hex);",
+					"pm.request.headers.add({key: 'Authorization', value: `VERACODE-HMAC-SHA-256 id=${apiId},ts=${timestamp},nonce=${nonce},sig=${signature}`});"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "Development Sandboxes",
+			"item": [
+				{
+					"name": "List Sandboxes",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v1/applications/{{application_guid}}/sandboxes",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v1", "applications", "{{application_guid}}", "sandboxes"]
+						}
+					}
+				},
+				{
+					"name": "Create Sandbox",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"My Development Sandbox\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/appsec/v1/applications/{{application_guid}}/sandboxes",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v1", "applications", "{{application_guid}}", "sandboxes"]
+						}
+					}
+				},
+				{
+					"name": "Update Sandbox",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Sandbox Name\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/appsec/v1/applications/{{application_guid}}/sandboxes/{{sandbox_guid}}",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v1", "applications", "{{application_guid}}", "sandboxes", "{{sandbox_guid}}"]
+						}
+					}
+				},
+				{
+					"name": "Delete Sandbox",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v1/applications/{{application_guid}}/sandboxes/{{sandbox_guid}}",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v1", "applications", "{{application_guid}}", "sandboxes", "{{sandbox_guid}}"]
+						}
+					}
+				},
+				{
+					"name": "Promote Sandbox to Policy",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v1/applications/{{application_guid}}/sandboxes/{{sandbox_guid}}/promote",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v1", "applications", "{{application_guid}}", "sandboxes", "{{sandbox_guid}}", "promote"]
+						},
+						"description": "Promote the latest sandbox scan to a policy scan."
+					}
+				}
+			]
+		},
+		{
+			"name": "Reporting",
+			"item": [
+				{
+					"name": "Generate Report",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"report_type\": \"FINDINGS\",\n  \"last_updated_start_date\": \"2024-01-01T00:00:00.000Z\",\n  \"last_updated_end_date\": \"2024-12-31T23:59:59.999Z\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/appsec/v1/analytics/report",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v1", "analytics", "report"]
+						},
+						"description": "Generate a report. report_type: FINDINGS, SCANS, DELETEDSCANS, AUDIT."
+					}
+				},
+				{
+					"name": "Get Report",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v1/analytics/report/{{report_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v1", "analytics", "report", "{{report_id}}"]
+						},
+						"description": "Retrieve a previously generated report by its ID."
+					}
+				}
+			]
+		},
+		{
+			"name": "eLearning",
+			"item": [
+				{
+					"name": "List Learners",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/elearning/v1/learners?page=0&size=50",
+							"host": ["{{base_url}}"],
+							"path": ["elearning", "v1", "learners"],
+							"query": [
+								{"key": "page", "value": "0"},
+								{"key": "size", "value": "50"},
+								{"key": "user_id", "value": "", "disabled": true}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Learner by User ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/elearning/v1/learners/{{user_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["elearning", "v1", "learners", "{{user_id}}"]
+						}
+					}
+				},
+				{
+					"name": "List Courses",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/elearning/v1/courses",
+							"host": ["{{base_url}}"],
+							"path": ["elearning", "v1", "courses"]
+						}
+					}
+				},
+				{
+					"name": "Get Course by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/elearning/v1/courses/:course_id",
+							"host": ["{{base_url}}"],
+							"path": ["elearning", "v1", "courses", ":course_id"],
+							"variable": [{"key": "course_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Get Report Cards",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/elearning/v1/reportcards",
+							"host": ["{{base_url}}"],
+							"path": ["elearning", "v1", "reportcards"],
+							"query": [
+								{"key": "user_id", "value": "", "disabled": true},
+								{"key": "course_id", "value": "", "disabled": true},
+								{"key": "page", "value": "0", "disabled": true},
+								{"key": "size", "value": "50", "disabled": true}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "DAST Essentials",
+			"item": [
+				{
+					"name": "List Targets",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/targets",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "targets"]
+						}
+					}
+				},
+				{
+					"name": "Create Target",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"My Target\",\n  \"url\": \"https://example.com\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/targets",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "targets"]
+						}
+					}
+				},
+				{
+					"name": "Update Target",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Target\",\n  \"url\": \"https://updated.example.com\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/targets/:target_id",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "targets", ":target_id"],
+							"variable": [{"key": "target_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Delete Target",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/targets/:target_id",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "targets", ":target_id"],
+							"variable": [{"key": "target_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Get Analysis Profile",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/analysis_profiles",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "analysis_profiles"]
+						}
+					}
+				},
+				{
+					"name": "Update Analysis Profile",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{}"
+						},
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/analysis_profiles/:profile_id",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "analysis_profiles", ":profile_id"],
+							"variable": [{"key": "profile_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Get Profile Scanners",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/analysis_profiles/:profile_id/scanners",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "analysis_profiles", ":profile_id", "scanners"],
+							"variable": [{"key": "profile_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Activate/Deactivate Scanners",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{}"
+						},
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/analysis_profiles/:profile_id/scanners",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "analysis_profiles", ":profile_id", "scanners"],
+							"variable": [{"key": "profile_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Start Analysis Run",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"target_id\": \"\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/analysis_run",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "analysis_run"]
+						}
+					}
+				},
+				{
+					"name": "Get Latest Report for Target",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/analysis_run/report/:target_id",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "analysis_run", "report", ":target_id"],
+							"variable": [{"key": "target_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Schedule Analysis",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"schedule_type\": \"DAILY\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/dae/api/tcs-api/api/v1/analysis_profiles/:profile_id/schedules",
+							"host": ["{{base_url}}"],
+							"path": ["dae", "api", "tcs-api", "api", "v1", "analysis_profiles", ":profile_id", "schedules"],
+							"variable": [{"key": "profile_id", "value": ""}]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Healthcheck",
+			"item": [
+				{
+					"name": "Check Service Status",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/healthcheck/status",
+							"host": ["{{base_url}}"],
+							"path": ["healthcheck", "status"]
+						},
+						"description": "Check availability of Veracode services and validate authentication."
+					}
+				}
+			]
+		}
+	]
+}

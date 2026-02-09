@@ -1,0 +1,233 @@
+{
+	"info": {
+		"_postman_id": "veracode-dynamic-analysis-api",
+		"name": "Veracode - Dynamic Analysis API",
+		"description": "Veracode Dynamic Analysis Configuration Service REST API v1.\n\nCreate and manage dynamic analysis scans, API specifications, and scan configurations.\n\nSwaggerHub: https://app.swaggerhub.com/apis/Veracode/veracode-dynamic_analysis_configuration_service_api/1.0",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"const apiId = pm.environment.get('api_id');",
+					"const apiKey = pm.environment.get('api_key');",
+					"if (!apiId || !apiKey) { throw new Error('Missing api_id or api_key in environment.'); }",
+					"const url = require('url');",
+					"const parsedUrl = url.parse(pm.request.url.toString());",
+					"const hostHeader = parsedUrl.hostname;",
+					"const urlPath = parsedUrl.path;",
+					"const method = pm.request.method.toUpperCase();",
+					"const timestamp = Date.now().toString();",
+					"const nonce = Array.from({length: 16}, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');",
+					"function hexToBytes(hex) { const bytes = []; for (let i = 0; i < hex.length; i += 2) { bytes.push(parseInt(hex.substr(i, 2), 16)); } return bytes; }",
+					"const apiKeyBytes = new Uint8Array(hexToBytes(apiKey));",
+					"const nonceBytes = new Uint8Array(hexToBytes(nonce));",
+					"const hashedNonce = CryptoJS.HmacSHA256(CryptoJS.lib.WordArray.create(nonceBytes), CryptoJS.lib.WordArray.create(apiKeyBytes));",
+					"const hashedTimestamp = CryptoJS.HmacSHA256(timestamp, hashedNonce);",
+					"const hashedVersion = CryptoJS.HmacSHA256('vcode_request_version_1', hashedTimestamp);",
+					"const signingData = `id=${apiId}&host=${hostHeader}&url=${urlPath}&method=${method}`;",
+					"const signature = CryptoJS.HmacSHA256(signingData, hashedVersion).toString(CryptoJS.enc.Hex);",
+					"pm.request.headers.add({key: 'Authorization', value: `VERACODE-HMAC-SHA-256 id=${apiId},ts=${timestamp},nonce=${nonce},sig=${signature}`});"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "Analyses",
+			"item": [
+				{
+					"name": "List Analyses",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/analyses",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "analyses"],
+							"query": [
+								{"key": "name", "value": "", "disabled": true}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Analysis by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/analyses/{{analysis_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "analyses", "{{analysis_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Create Web Scan Analysis",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"My Web Scan\",\n  \"scans\": [\n    {\n      \"scan_config_request\": {\n        \"target_url\": {\n          \"url\": \"https://example.com\"\n        }\n      }\n    }\n  ],\n  \"schedule\": {\n    \"now\": true\n  },\n  \"visibility\": {\n    \"setup_type\": \"SEC_LEADS_ONLY\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/analyses",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "analyses"]
+						},
+						"description": "Create a new dynamic analysis web scan."
+					}
+				},
+				{
+					"name": "Create API Scan Analysis",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"My API Scan\",\n  \"scans\": [\n    {\n      \"scan_config_request\": {\n        \"target_url\": {\n          \"url\": \"https://api.example.com\"\n        }\n      }\n    }\n  ],\n  \"schedule\": {\n    \"now\": true\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/analyses?scan_type=API_SCAN",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "analyses"],
+							"query": [{"key": "scan_type", "value": "API_SCAN"}]
+						},
+						"description": "Create a new dynamic analysis API scan."
+					}
+				},
+				{
+					"name": "Update Analysis (PATCH)",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Analysis Name\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/analyses/{{analysis_id}}?method=PATCH",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "analyses", "{{analysis_id}}"],
+							"query": [{"key": "method", "value": "PATCH"}]
+						}
+					}
+				},
+				{
+					"name": "Get Scans for Analysis",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/analyses/{{analysis_id}}/scans",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "analyses", "{{analysis_id}}", "scans"]
+						}
+					}
+				},
+				{
+					"name": "Get Scan Configuration",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/scans/{{scan_id}}/configuration",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "scans", "{{scan_id}}", "configuration"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "API Specifications",
+			"item": [
+				{
+					"name": "List API Specifications",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/api_specifications",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "api_specifications"],
+							"query": [
+								{"key": "spec_name", "value": "", "disabled": true}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get API Specification",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/api_specifications/:spec_id",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "api_specifications", ":spec_id"],
+							"variable": [{"key": "spec_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Upload API Specification",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"spec_name\": \"My API Spec\",\n  \"spec_content\": \"<base64-encoded OpenAPI/HAR/Postman content>\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/api_specifications",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "api_specifications"]
+						},
+						"description": "Upload an API specification (OpenAPI, HAR, or Postman collection)."
+					}
+				}
+			]
+		},
+		{
+			"name": "Platform Applications",
+			"item": [
+				{
+					"name": "List Platform Applications",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/platform_applications",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "platform_applications"]
+						},
+						"description": "List platform applications available for linking to dynamic analyses."
+					}
+				}
+			]
+		},
+		{
+			"name": "Error Codes",
+			"item": [
+				{
+					"name": "Get Error Code Group",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/was/configservice/v1/code_groups/:code",
+							"host": ["{{base_url}}"],
+							"path": ["was", "configservice", "v1", "code_groups", ":code"],
+							"variable": [{"key": "code", "value": ""}]
+						}
+					}
+				}
+			]
+		}
+	]
+}

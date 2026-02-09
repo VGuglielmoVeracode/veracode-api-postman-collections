@@ -1,0 +1,241 @@
+{
+	"info": {
+		"_postman_id": "veracode-findings-api",
+		"name": "Veracode - Findings & Annotations API",
+		"description": "Veracode Findings REST API v2 and Annotations API.\n\nRetrieve application findings (SAST, DAST, SCA, MPT) and manage mitigations/comments.\n\nSwaggerHub: https://app.swaggerhub.com/apis/Veracode/veracode-findings_api_specification/2.1",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"const apiId = pm.environment.get('api_id');",
+					"const apiKey = pm.environment.get('api_key');",
+					"if (!apiId || !apiKey) { throw new Error('Missing api_id or api_key in environment.'); }",
+					"const url = require('url');",
+					"const parsedUrl = url.parse(pm.request.url.toString());",
+					"const hostHeader = parsedUrl.hostname;",
+					"const urlPath = parsedUrl.path;",
+					"const method = pm.request.method.toUpperCase();",
+					"const timestamp = Date.now().toString();",
+					"const nonce = Array.from({length: 16}, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');",
+					"function hexToBytes(hex) { const bytes = []; for (let i = 0; i < hex.length; i += 2) { bytes.push(parseInt(hex.substr(i, 2), 16)); } return bytes; }",
+					"const apiKeyBytes = new Uint8Array(hexToBytes(apiKey));",
+					"const nonceBytes = new Uint8Array(hexToBytes(nonce));",
+					"const hashedNonce = CryptoJS.HmacSHA256(CryptoJS.lib.WordArray.create(nonceBytes), CryptoJS.lib.WordArray.create(apiKeyBytes));",
+					"const hashedTimestamp = CryptoJS.HmacSHA256(timestamp, hashedNonce);",
+					"const hashedVersion = CryptoJS.HmacSHA256('vcode_request_version_1', hashedTimestamp);",
+					"const signingData = `id=${apiId}&host=${hostHeader}&url=${urlPath}&method=${method}`;",
+					"const signature = CryptoJS.HmacSHA256(signingData, hashedVersion).toString(CryptoJS.enc.Hex);",
+					"const authHeader = `VERACODE-HMAC-SHA-256 id=${apiId},ts=${timestamp},nonce=${nonce},sig=${signature}`;",
+					"pm.request.headers.add({key: 'Authorization', value: authHeader});"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "Findings",
+			"item": [
+				{
+					"name": "Get Findings",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/{{application_guid}}/findings?size=50",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "{{application_guid}}", "findings"],
+							"query": [
+								{"key": "size", "value": "50"},
+								{"key": "page", "value": "0", "disabled": true},
+								{"key": "scan_type", "value": "STATIC", "description": "STATIC, DYNAMIC, SCA, MANUAL", "disabled": true},
+								{"key": "severity", "value": "", "description": "Exact severity: 0-5", "disabled": true},
+								{"key": "severity_gte", "value": "", "description": "Severity greater than or equal to: 0-5", "disabled": true},
+								{"key": "cwe", "value": "", "description": "CWE ID filter", "disabled": true},
+								{"key": "violates_policy", "value": "true", "description": "Only policy-violating findings", "disabled": true},
+								{"key": "finding_category", "value": "", "description": "Finding category filter", "disabled": true},
+								{"key": "new", "value": "true", "description": "Only new findings", "disabled": true},
+								{"key": "cvss_gte", "value": "", "description": "CVSS score greater than or equal to", "disabled": true},
+								{"key": "include_annot", "value": "true", "description": "Include annotations/mitigations", "disabled": true},
+								{"key": "context", "value": "{{sandbox_guid}}", "description": "Sandbox GUID for sandbox context", "disabled": true}
+							]
+						},
+						"description": "Get findings for an application with optional filters."
+					}
+				},
+				{
+					"name": "Get Static Flaw Info",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/{{application_guid}}/findings/{{finding_id}}/static_flaw_info",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "{{application_guid}}", "findings", "{{finding_id}}", "static_flaw_info"]
+						},
+						"description": "Get detailed static analysis flaw information for a finding."
+					}
+				},
+				{
+					"name": "Get Dynamic Flaw Info",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/{{application_guid}}/findings/{{finding_id}}/dynamic_flaw_info",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "{{application_guid}}", "findings", "{{finding_id}}", "dynamic_flaw_info"]
+						},
+						"description": "Get detailed dynamic analysis flaw information for a finding."
+					}
+				},
+				{
+					"name": "Get Summary Report",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/{{application_guid}}/summary_report",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "{{application_guid}}", "summary_report"],
+							"query": [
+								{"key": "context", "value": "{{sandbox_guid}}", "description": "Sandbox GUID for sandbox context", "disabled": true}
+							]
+						},
+						"description": "Generate a summary report for an application or sandbox."
+					}
+				}
+			]
+		},
+		{
+			"name": "MPT Findings",
+			"item": [
+				{
+					"name": "List MPT Scans",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/mpt/v1/scans",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "mpt", "v1", "scans"]
+						},
+						"description": "List all Manual Penetration Testing scans."
+					}
+				},
+				{
+					"name": "Get MPT Scan",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/mpt/v1/scans/{{scan_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "mpt", "v1", "scans", "{{scan_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Get MPT Scan Findings",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/mpt/v1/scans/{{scan_id}}/findings",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "mpt", "v1", "scans", "{{scan_id}}", "findings"]
+						}
+					}
+				},
+				{
+					"name": "Get MPT Finding by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/mpt/v1/findings/{{finding_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "mpt", "v1", "findings", "{{finding_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Annotations",
+			"item": [
+				{
+					"name": "Add Comment to Findings",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"issue_list\": \"1,2\",\n  \"comment\": \"This is a comment on the findings.\",\n  \"action\": \"COMMENT\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/{{application_guid}}/annotations",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "{{application_guid}}", "annotations"]
+						},
+						"description": "Add a comment to one or more findings."
+					}
+				},
+				{
+					"name": "Propose Mitigation - App Design",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"issue_list\": \"1\",\n  \"comment\": \"Mitigated by application design.\",\n  \"action\": \"APPDESIGN\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/{{application_guid}}/annotations",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "{{application_guid}}", "annotations"]
+						},
+						"description": "Propose a mitigation. Actions: APPDESIGN, NETENV, OSENV, FP, LIBRARY, ACCEPTRISK."
+					}
+				},
+				{
+					"name": "Approve Mitigation",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"issue_list\": \"1\",\n  \"comment\": \"Mitigation approved.\",\n  \"action\": \"APPROVED\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/{{application_guid}}/annotations",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "{{application_guid}}", "annotations"]
+						},
+						"description": "Approve a proposed mitigation."
+					}
+				},
+				{
+					"name": "Reject Mitigation",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"issue_list\": \"1\",\n  \"comment\": \"Mitigation rejected - insufficient evidence.\",\n  \"action\": \"REJECTED\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/appsec/v2/applications/{{application_guid}}/annotations",
+							"host": ["{{base_url}}"],
+							"path": ["appsec", "v2", "applications", "{{application_guid}}", "annotations"]
+						},
+						"description": "Reject a proposed mitigation."
+					}
+				}
+			]
+		}
+	]
+}

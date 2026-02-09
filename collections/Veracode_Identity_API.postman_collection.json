@@ -1,0 +1,478 @@
+{
+	"info": {
+		"_postman_id": "veracode-identity-api",
+		"name": "Veracode - Identity API",
+		"description": "Veracode Identity REST API v2.\n\nManage users, teams, business units, roles, API credentials, and permissions.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"const apiId = pm.environment.get('api_id');",
+					"const apiKey = pm.environment.get('api_key');",
+					"if (!apiId || !apiKey) { throw new Error('Missing api_id or api_key in environment.'); }",
+					"const url = require('url');",
+					"const parsedUrl = url.parse(pm.request.url.toString());",
+					"const hostHeader = parsedUrl.hostname;",
+					"const urlPath = parsedUrl.path;",
+					"const method = pm.request.method.toUpperCase();",
+					"const timestamp = Date.now().toString();",
+					"const nonce = Array.from({length: 16}, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');",
+					"function hexToBytes(hex) { const bytes = []; for (let i = 0; i < hex.length; i += 2) { bytes.push(parseInt(hex.substr(i, 2), 16)); } return bytes; }",
+					"const apiKeyBytes = new Uint8Array(hexToBytes(apiKey));",
+					"const nonceBytes = new Uint8Array(hexToBytes(nonce));",
+					"const hashedNonce = CryptoJS.HmacSHA256(CryptoJS.lib.WordArray.create(nonceBytes), CryptoJS.lib.WordArray.create(apiKeyBytes));",
+					"const hashedTimestamp = CryptoJS.HmacSHA256(timestamp, hashedNonce);",
+					"const hashedVersion = CryptoJS.HmacSHA256('vcode_request_version_1', hashedTimestamp);",
+					"const signingData = `id=${apiId}&host=${hostHeader}&url=${urlPath}&method=${method}`;",
+					"const signature = CryptoJS.HmacSHA256(signingData, hashedVersion).toString(CryptoJS.enc.Hex);",
+					"pm.request.headers.add({key: 'Authorization', value: `VERACODE-HMAC-SHA-256 id=${apiId},ts=${timestamp},nonce=${nonce},sig=${signature}`});"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "Users",
+			"item": [
+				{
+					"name": "List Users",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/users?page=0&size=50",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "users"],
+							"query": [
+								{"key": "page", "value": "0"},
+								{"key": "size", "value": "50"},
+								{"key": "user_name", "value": "", "disabled": true},
+								{"key": "email_address", "value": "", "disabled": true}
+							]
+						}
+					}
+				},
+				{
+					"name": "Search Users",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/users/search?search_term=",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "users", "search"],
+							"query": [
+								{"key": "search_term", "value": "", "description": "Partial name or email"},
+								{"key": "api_id", "value": "", "disabled": true},
+								{"key": "role_id", "value": "", "disabled": true},
+								{"key": "user_type", "value": "", "disabled": true},
+								{"key": "login_status", "value": "", "disabled": true},
+								{"key": "saml_user", "value": "", "disabled": true},
+								{"key": "team_id", "value": "", "disabled": true}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Self",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/users/self",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "users", "self"]
+						},
+						"description": "Get your own user information."
+					}
+				},
+				{
+					"name": "Get User by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/users/{{user_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "users", "{{user_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Get Users by Role",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/users/by_role/:role_id",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "users", "by_role", ":role_id"],
+							"variable": [{"key": "role_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Create User",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email_address\": \"user@example.com\",\n  \"first_name\": \"First\",\n  \"last_name\": \"Last\",\n  \"user_name\": \"user@example.com\",\n  \"active\": true,\n  \"roles\": [\n    {\n      \"role_name\": \"submitter\"\n    }\n  ],\n  \"teams\": []\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/users",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "users"]
+						},
+						"description": "Create a new user account or API service account."
+					}
+				},
+				{
+					"name": "Update User",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"active\": true,\n  \"roles\": [\n    {\n      \"role_name\": \"submitter\"\n    },\n    {\n      \"role_name\": \"reviewer\"\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/users/{{user_id}}?partial=true",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "users", "{{user_id}}"],
+							"query": [{"key": "partial", "value": "true"}]
+						}
+					}
+				},
+				{
+					"name": "Delete User",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/users/{{user_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "users", "{{user_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Teams",
+			"item": [
+				{
+					"name": "List My Teams",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/teams",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "teams"]
+						}
+					}
+				},
+				{
+					"name": "List All Org Teams",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/teams?all_for_org=true",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "teams"],
+							"query": [{"key": "all_for_org", "value": "true"}]
+						}
+					}
+				},
+				{
+					"name": "Get Team by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/teams/{{team_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "teams", "{{team_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Create Team",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"team_name\": \"My New Team\",\n  \"members\": []\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/teams",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "teams"]
+						}
+					}
+				},
+				{
+					"name": "Update Team Name",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"team_name\": \"Updated Team Name\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/teams/{{team_id}}?partial=true",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "teams", "{{team_id}}"],
+							"query": [{"key": "partial", "value": "true"}]
+						}
+					}
+				},
+				{
+					"name": "Add Users to Team",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"members\": [\n    {\"user_id\": \"USER_GUID_HERE\"}\n  ]\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/teams/{{team_id}}?partial=true&incremental=true",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "teams", "{{team_id}}"],
+							"query": [
+								{"key": "partial", "value": "true"},
+								{"key": "incremental", "value": "true"}
+							]
+						}
+					}
+				},
+				{
+					"name": "Delete Team",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/teams/{{team_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "teams", "{{team_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Business Units",
+			"item": [
+				{
+					"name": "List Business Units",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/business_units",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "business_units"]
+						}
+					}
+				},
+				{
+					"name": "Get Business Unit",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/business_units/:bu_id",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "business_units", ":bu_id"],
+							"variable": [{"key": "bu_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Create Business Unit",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"bu_name\": \"My Business Unit\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/business_units",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "business_units"]
+						}
+					}
+				},
+				{
+					"name": "Update Business Unit",
+					"request": {
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"bu_name\": \"Updated BU Name\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/business_units/:bu_id?partial=true",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "business_units", ":bu_id"],
+							"query": [{"key": "partial", "value": "true"}],
+							"variable": [{"key": "bu_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Delete Business Unit",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/business_units/:bu_id",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "business_units", ":bu_id"],
+							"variable": [{"key": "bu_id", "value": ""}]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "API Credentials",
+			"item": [
+				{
+					"name": "Get My Credentials",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/api_credentials",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "api_credentials"]
+						}
+					}
+				},
+				{
+					"name": "Get User Credentials",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/api_credentials/user_id/{{user_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "api_credentials", "user_id", "{{user_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Generate My Credentials",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/api_credentials",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "api_credentials"]
+						}
+					}
+				},
+				{
+					"name": "Revoke Credentials",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/api_credentials/:api_creds_id",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "api_credentials", ":api_creds_id"],
+							"variable": [{"key": "api_creds_id", "value": ""}]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Roles & Permissions",
+			"item": [
+				{
+					"name": "List Roles",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/roles",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "roles"],
+							"query": [
+								{"key": "permission_name", "value": "", "disabled": true}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Role by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/roles/:role_id",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "roles", ":role_id"],
+							"variable": [{"key": "role_id", "value": ""}]
+						}
+					}
+				},
+				{
+					"name": "Create Custom Role",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"role_name\": \"Custom Role\",\n  \"role_description\": \"Custom role description\",\n  \"permissions\": []\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/roles",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "roles"]
+						}
+					}
+				},
+				{
+					"name": "List Permissions",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/permissions",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "permissions"]
+						}
+					}
+				},
+				{
+					"name": "Get Principal (Self)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/authn/v2/principal",
+							"host": ["{{base_url}}"],
+							"path": ["api", "authn", "v2", "principal"]
+						}
+					}
+				}
+			]
+		}
+	]
+}

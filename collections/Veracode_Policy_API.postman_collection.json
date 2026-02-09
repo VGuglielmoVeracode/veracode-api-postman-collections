@@ -1,0 +1,112 @@
+{
+	"info": {
+		"_postman_id": "veracode-policy-api",
+		"name": "Veracode - Policy API",
+		"description": "Veracode Policy REST API v1.\n\nManage security policies for application assessments.\n\nSwaggerHub: https://app.swaggerhub.com/apis/Veracode/veracode-policy_api_specification/1.0",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"const apiId = pm.environment.get('api_id');",
+					"const apiKey = pm.environment.get('api_key');",
+					"if (!apiId || !apiKey) { throw new Error('Missing api_id or api_key in environment.'); }",
+					"const url = require('url');",
+					"const parsedUrl = url.parse(pm.request.url.toString());",
+					"const hostHeader = parsedUrl.hostname;",
+					"const urlPath = parsedUrl.path;",
+					"const method = pm.request.method.toUpperCase();",
+					"const timestamp = Date.now().toString();",
+					"const nonce = Array.from({length: 16}, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');",
+					"function hexToBytes(hex) { const bytes = []; for (let i = 0; i < hex.length; i += 2) { bytes.push(parseInt(hex.substr(i, 2), 16)); } return bytes; }",
+					"const apiKeyBytes = new Uint8Array(hexToBytes(apiKey));",
+					"const nonceBytes = new Uint8Array(hexToBytes(nonce));",
+					"const hashedNonce = CryptoJS.HmacSHA256(CryptoJS.lib.WordArray.create(nonceBytes), CryptoJS.lib.WordArray.create(apiKeyBytes));",
+					"const hashedTimestamp = CryptoJS.HmacSHA256(timestamp, hashedNonce);",
+					"const hashedVersion = CryptoJS.HmacSHA256('vcode_request_version_1', hashedTimestamp);",
+					"const signingData = `id=${apiId}&host=${hostHeader}&url=${urlPath}&method=${method}`;",
+					"const signature = CryptoJS.HmacSHA256(signingData, hashedVersion).toString(CryptoJS.enc.Hex);",
+					"pm.request.headers.add({key: 'Authorization', value: `VERACODE-HMAC-SHA-256 id=${apiId},ts=${timestamp},nonce=${nonce},sig=${signature}`});"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "List Policies",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/policies",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "policies"]
+				},
+				"description": "List all security policies."
+			}
+		},
+		{
+			"name": "Get Policy by GUID",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/policies/{{policy_guid}}",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "policies", "{{policy_guid}}"]
+				},
+				"description": "Get a specific policy by its GUID."
+			}
+		},
+		{
+			"name": "Create Policy",
+			"request": {
+				"method": "POST",
+				"header": [{"key": "Content-Type", "value": "application/json"}],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"name\": \"My Custom Policy\",\n  \"description\": \"Custom security policy\",\n  \"vendor_policy\": false,\n  \"finding_rules\": [\n    {\n      \"type\": \"MAX_SEVERITY\",\n      \"scan_type\": [\"STATIC\", \"DYNAMIC\", \"MANUAL\"],\n      \"value\": \"3\"\n    }\n  ],\n  \"scan_frequency_rules\": [\n    {\n      \"frequency\": \"NOT_REQUIRED\",\n      \"scan_type\": \"STATIC\"\n    }\n  ]\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/policies",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "policies"]
+				},
+				"description": "Create a new security policy."
+			}
+		},
+		{
+			"name": "Update Policy",
+			"request": {
+				"method": "PUT",
+				"header": [{"key": "Content-Type", "value": "application/json"}],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"name\": \"Updated Policy Name\",\n  \"description\": \"Updated description\",\n  \"vendor_policy\": false,\n  \"finding_rules\": [\n    {\n      \"type\": \"MAX_SEVERITY\",\n      \"scan_type\": [\"STATIC\", \"DYNAMIC\"],\n      \"value\": \"4\"\n    }\n  ]\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/policies/{{policy_guid}}",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "policies", "{{policy_guid}}"]
+				},
+				"description": "Update an existing policy."
+			}
+		},
+		{
+			"name": "Delete Policy",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/policies/{{policy_guid}}",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "policies", "{{policy_guid}}"]
+				},
+				"description": "Delete a policy by GUID."
+			}
+		}
+	]
+}

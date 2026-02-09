@@ -1,0 +1,153 @@
+{
+	"info": {
+		"_postman_id": "veracode-applications-api",
+		"name": "Veracode - Applications API",
+		"description": "Veracode Applications REST API v1.\n\nManage application profiles including creation, updates, deletion, and listing.\n\nRequires `api_id` and `api_key` environment variables for HMAC authentication.\n\nSwaggerHub: https://app.swaggerhub.com/apis/Veracode/veracode-applications_api_specification/1.0",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"const apiId = pm.environment.get('api_id');",
+					"const apiKey = pm.environment.get('api_key');",
+					"",
+					"if (!apiId || !apiKey) {",
+					"    console.error('Veracode API ID and Key must be set in environment variables.');",
+					"    throw new Error('Missing api_id or api_key in environment.');",
+					"}",
+					"",
+					"const url = require('url');",
+					"const parsedUrl = url.parse(pm.request.url.toString());",
+					"const hostHeader = parsedUrl.hostname;",
+					"const urlPath = parsedUrl.path;",
+					"const method = pm.request.method.toUpperCase();",
+					"",
+					"const timestamp = Date.now().toString();",
+					"const nonce = Array.from({length: 16}, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');",
+					"",
+					"function hexToBytes(hex) {",
+					"    const bytes = [];",
+					"    for (let i = 0; i < hex.length; i += 2) {",
+					"        bytes.push(parseInt(hex.substr(i, 2), 16));",
+					"    }",
+					"    return bytes;",
+					"}",
+					"",
+					"function hmacSha256(key, data) {",
+					"    const keyBytes = typeof key === 'string' ? key : CryptoJS.lib.WordArray.create(new Uint8Array(key));",
+					"    const dataStr = typeof data === 'string' ? data : CryptoJS.lib.WordArray.create(new Uint8Array(data));",
+					"    return CryptoJS.HmacSHA256(dataStr, keyBytes);",
+					"}",
+					"",
+					"const apiKeyBytes = new Uint8Array(hexToBytes(apiKey));",
+					"const nonceBytes = new Uint8Array(hexToBytes(nonce));",
+					"",
+					"const hashedNonce = CryptoJS.HmacSHA256(",
+					"    CryptoJS.lib.WordArray.create(nonceBytes),",
+					"    CryptoJS.lib.WordArray.create(apiKeyBytes)",
+					");",
+					"const hashedTimestamp = CryptoJS.HmacSHA256(timestamp, hashedNonce);",
+					"const hashedVersion = CryptoJS.HmacSHA256('vcode_request_version_1', hashedTimestamp);",
+					"",
+					"const signingData = `id=${apiId}&host=${hostHeader}&url=${urlPath}&method=${method}`;",
+					"const signature = CryptoJS.HmacSHA256(signingData, hashedVersion).toString(CryptoJS.enc.Hex);",
+					"",
+					"const authHeader = `VERACODE-HMAC-SHA-256 id=${apiId},ts=${timestamp},nonce=${nonce},sig=${signature}`;",
+					"pm.request.headers.add({key: 'Authorization', value: authHeader});"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "List Applications",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/applications?page=0&size=50",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "applications"],
+					"query": [
+						{"key": "page", "value": "0", "description": "Page number (0-indexed)"},
+						{"key": "size", "value": "50", "description": "Results per page (max 500)"},
+						{"key": "name", "value": "", "description": "Filter by application name", "disabled": true},
+						{"key": "tag", "value": "", "description": "Filter by tag", "disabled": true},
+						{"key": "policy_compliance", "value": "", "description": "Filter: PASS, CONDITIONAL_PASS, DID_NOT_PASS, NOT_ASSESSED, DETERMINING", "disabled": true},
+						{"key": "business_unit", "value": "", "description": "Filter by business unit name", "disabled": true},
+						{"key": "scan_type", "value": "", "description": "Filter: STATIC, DYNAMIC, SCA, MANUAL", "disabled": true},
+						{"key": "modified_after", "value": "", "description": "ISO 8601 date filter", "disabled": true}
+					]
+				},
+				"description": "Returns a list of application profiles with optional filters."
+			}
+		},
+		{
+			"name": "Get Application by GUID",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/applications/{{application_guid}}",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "applications", "{{application_guid}}"]
+				},
+				"description": "Get a single application profile by its GUID."
+			}
+		},
+		{
+			"name": "Create Application",
+			"request": {
+				"method": "POST",
+				"header": [
+					{"key": "Content-Type", "value": "application/json"}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"profile\": {\n    \"name\": \"My Application\",\n    \"business_criticality\": \"HIGH\",\n    \"policies\": [\n      {\n        \"guid\": \"{{policy_guid}}\"\n      }\n    ],\n    \"tags\": \"tag1,tag2\",\n    \"business_unit\": {\n      \"guid\": \"\"\n    },\n    \"teams\": []\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/applications",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "applications"]
+				},
+				"description": "Create a new application profile. business_criticality values: VERY_HIGH, HIGH, MEDIUM, LOW, VERY_LOW."
+			}
+		},
+		{
+			"name": "Update Application",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{"key": "Content-Type", "value": "application/json"}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"profile\": {\n    \"name\": \"Updated Application Name\",\n    \"business_criticality\": \"HIGH\",\n    \"policies\": [\n      {\n        \"guid\": \"{{policy_guid}}\"\n      }\n    ],\n    \"tags\": \"updated-tag\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/applications/{{application_guid}}",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "applications", "{{application_guid}}"]
+				},
+				"description": "Update an existing application profile by GUID."
+			}
+		},
+		{
+			"name": "Delete Application",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/appsec/v1/applications/{{application_guid}}",
+					"host": ["{{base_url}}"],
+					"path": ["appsec", "v1", "applications", "{{application_guid}}"]
+				},
+				"description": "Delete an application profile by GUID. This action is irreversible."
+			}
+		}
+	]
+}

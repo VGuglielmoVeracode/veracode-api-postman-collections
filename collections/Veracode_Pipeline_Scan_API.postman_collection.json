@@ -1,0 +1,126 @@
+{
+	"info": {
+		"_postman_id": "veracode-pipeline-scan-api",
+		"name": "Veracode - Pipeline Scan API",
+		"description": "Veracode Pipeline Scan REST API v1.\n\nCreate, upload, start, and retrieve results from pipeline scans.\n\nSwaggerHub: https://app.swaggerhub.com/apis/Veracode/veracode-pipeline_scan_api_specification/v1",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"const apiId = pm.environment.get('api_id');",
+					"const apiKey = pm.environment.get('api_key');",
+					"if (!apiId || !apiKey) { throw new Error('Missing api_id or api_key in environment.'); }",
+					"const url = require('url');",
+					"const parsedUrl = url.parse(pm.request.url.toString());",
+					"const hostHeader = parsedUrl.hostname;",
+					"const urlPath = parsedUrl.path;",
+					"const method = pm.request.method.toUpperCase();",
+					"const timestamp = Date.now().toString();",
+					"const nonce = Array.from({length: 16}, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');",
+					"function hexToBytes(hex) { const bytes = []; for (let i = 0; i < hex.length; i += 2) { bytes.push(parseInt(hex.substr(i, 2), 16)); } return bytes; }",
+					"const apiKeyBytes = new Uint8Array(hexToBytes(apiKey));",
+					"const nonceBytes = new Uint8Array(hexToBytes(nonce));",
+					"const hashedNonce = CryptoJS.HmacSHA256(CryptoJS.lib.WordArray.create(nonceBytes), CryptoJS.lib.WordArray.create(apiKeyBytes));",
+					"const hashedTimestamp = CryptoJS.HmacSHA256(timestamp, hashedNonce);",
+					"const hashedVersion = CryptoJS.HmacSHA256('vcode_request_version_1', hashedTimestamp);",
+					"const signingData = `id=${apiId}&host=${hostHeader}&url=${urlPath}&method=${method}`;",
+					"const signature = CryptoJS.HmacSHA256(signingData, hashedVersion).toString(CryptoJS.enc.Hex);",
+					"pm.request.headers.add({key: 'Authorization', value: `VERACODE-HMAC-SHA-256 id=${apiId},ts=${timestamp},nonce=${nonce},sig=${signature}`});"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "Create Pipeline Scan",
+			"request": {
+				"method": "POST",
+				"header": [{"key": "Content-Type", "value": "application/json"}],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"scan_params\": {\n    \"app_id\": \"{{application_guid}}\",\n    \"scan_all_nonfatal_top_level_modules\": true\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/pipeline_scan/v1/scans",
+					"host": ["{{base_url}}"],
+					"path": ["pipeline_scan", "v1", "scans"]
+				},
+				"description": "Create and configure a new pipeline scan. Returns a scan_id."
+			}
+		},
+		{
+			"name": "Upload Binary Segment",
+			"request": {
+				"method": "PUT",
+				"header": [{"key": "Content-Type", "value": "application/octet-stream"}],
+				"body": {
+					"mode": "file",
+					"file": {"src": ""}
+				},
+				"url": {
+					"raw": "{{base_url}}/pipeline_scan/v1/scans/{{scan_id}}/segments/:segment_number",
+					"host": ["{{base_url}}"],
+					"path": ["pipeline_scan", "v1", "scans", "{{scan_id}}", "segments", ":segment_number"],
+					"variable": [{"key": "segment_number", "value": "0"}]
+				},
+				"description": "Upload a binary segment for the scan. Segment numbering starts at 0."
+			}
+		},
+		{
+			"name": "Start Scan",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/pipeline_scan/v1/scans/{{scan_id}}/start",
+					"host": ["{{base_url}}"],
+					"path": ["pipeline_scan", "v1", "scans", "{{scan_id}}", "start"]
+				},
+				"description": "Start a pipeline scan after uploading all binary segments."
+			}
+		},
+		{
+			"name": "Get Scan Status",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/pipeline_scan/v1/scans/{{scan_id}}",
+					"host": ["{{base_url}}"],
+					"path": ["pipeline_scan", "v1", "scans", "{{scan_id}}"]
+				},
+				"description": "Get the current status and details of a pipeline scan."
+			}
+		},
+		{
+			"name": "Get Scan Findings",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/pipeline_scan/v1/scans/{{scan_id}}/findings",
+					"host": ["{{base_url}}"],
+					"path": ["pipeline_scan", "v1", "scans", "{{scan_id}}", "findings"]
+				},
+				"description": "Retrieve findings from a completed pipeline scan."
+			}
+		},
+		{
+			"name": "Cancel Scan",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/pipeline_scan/v1/scans/{{scan_id}}/cancel",
+					"host": ["{{base_url}}"],
+					"path": ["pipeline_scan", "v1", "scans", "{{scan_id}}", "cancel"]
+				},
+				"description": "Cancel a running pipeline scan."
+			}
+		}
+	]
+}
